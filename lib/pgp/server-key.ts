@@ -66,7 +66,7 @@ export async function decryptServerKey(privateKeyArmored: string): Promise<openp
     armoredKey: privateKeyArmored,
   })
 
-  if (passphrase && privateKey.isEncrypted()) {
+  if (passphrase && !privateKey.isDecrypted()) {
     return await openpgp.decryptKey({
       privateKey,
       passphrase,

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { moneroRPC } from "@/lib/monero/rpc"
 
 export async function POST(request: Request) {
   try {
@@ -30,9 +31,22 @@ export async function POST(request: Request) {
 
     const totalAmount = product.price * quantity
 
-    // Generate XMR payment address (placeholder - will be replaced with actual Monero RPC)
-    const xmrAddress = `4${Math.random().toString(36).substring(2, 15)}${Math.random().toString(36).substring(2, 15)}`
-    const xmrAmount = totalAmount / 100 // Placeholder conversion rate
+    // Generate XMR payment address using Monero RPC
+    let xmrAddress: string
+    let xmrAmount: number
+
+    try {
+      const addressResult = await moneroRPC.createAddress(0, `Order for ${product.name}`)
+      xmrAddress = addressResult.address
+
+      // Convert amount to XMR using configured rate from environment
+      // In production, this should be fetched from a price API like CoinGecko
+      const xmrUsdRate = Number.parseFloat(process.env.XMR_USD_RATE || "100")
+      xmrAmount = totalAmount / xmrUsdRate
+    } catch (moneroError) {
+      console.error("[Orders API] Monero RPC error:", moneroError)
+      return NextResponse.json({ error: "Failed to generate payment address" }, { status: 500 })
+    }
 
     // Create order
     const { data: order, error: orderError } = await supabase

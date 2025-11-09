@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { moneroRPC } from "@/lib/monero/rpc"
+
+const SELLER_UPGRADE_FEE_USD = 1000 // $1000 USD fee for upgrading to seller
 
 export async function POST(request: Request) {
   try {
@@ -21,9 +24,21 @@ export async function POST(request: Request) {
     }
 
     // Generate XMR payment address using Monero RPC
-    // For now, using placeholder - will be replaced with actual Monero RPC call
-    const xmrAddress = await generateXMRAddress()
-    const xmrAmount = await convertUSDToXMR(1000) // $1000 USD
+    let xmrAddress: string
+    let xmrAmount: number
+
+    try {
+      const addressResult = await moneroRPC.createAddress(0, `Seller upgrade for ${storeName}`)
+      xmrAddress = addressResult.address
+
+      // Convert fee amount to XMR using configured rate from environment
+      // In production, this should be fetched from a price API like CoinGecko
+      const xmrUsdRate = Number.parseFloat(process.env.XMR_USD_RATE || "100")
+      xmrAmount = SELLER_UPGRADE_FEE_USD / xmrUsdRate
+    } catch (moneroError) {
+      console.error("[Upgrade API] Monero RPC error:", moneroError)
+      return NextResponse.json({ error: "Failed to generate payment address" }, { status: 500 })
+    }
 
     // Create upgrade request record
     const { data: upgrade, error: upgradeError } = await supabase
@@ -48,22 +63,7 @@ export async function POST(request: Request) {
       xmrAmount,
     })
   } catch (error) {
-    console.error("[v0] Upgrade initiation error:", error)
+    console.error("[Upgrade API] Upgrade initiation error:", error)
     return NextResponse.json({ error: "Failed to initiate upgrade" }, { status: 500 })
   }
-}
-
-// Placeholder function - will be replaced with actual Monero RPC integration
-async function generateXMRAddress(): Promise<string> {
-  // In production, this would call Monero RPC to generate a new subaddress
-  // For now, return a placeholder address
-  return `4${Math.random().toString(36).substring(2, 15)}${Math.random().toString(36).substring(2, 15)}${Math.random().toString(36).substring(2, 15)}`
-}
-
-// Placeholder function - will be replaced with actual price conversion
-async function convertUSDToXMR(usdAmount: number): Promise<number> {
-  // In production, this would fetch current XMR/USD rate from an API
-  // For now, using a placeholder rate of $100/XMR
-  const xmrRate = 100
-  return usdAmount / xmrRate
 }

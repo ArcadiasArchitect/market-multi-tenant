@@ -20,7 +20,7 @@ export async function POST(request: Request) {
       .eq("id", productId)
       .single()
 
-    if (!product || product.vendors.user_id !== user.id) {
+    if (!product || !product.vendors || product.vendors.length === 0 || product.vendors[0].user_id !== user.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
     }
 
